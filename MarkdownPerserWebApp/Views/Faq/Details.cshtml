@@ -1,0 +1,137 @@
+@model FaqQuestionDetailViewModel
+@{
+    ViewData["Title"] = Model.Question.Title;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Faq" asp-action="Index">FAQ一覧</a></li>
+        <li class="breadcrumb-item active">@Model.Question.Title</li>
+    </ol>
+</nav>
+
+<!-- 質問 -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="mb-0">@Model.Question.Title</h3>
+            <small class="text-muted">
+                <span class="badge bg-secondary">@Model.Question.Category.Name</span>
+                @foreach (var tag in Model.Question.Tags) {
+                    <span class="badge bg-info text-dark">@tag.Name</span>
+                }
+                &mdash; 投稿者: @Model.Question.Author.DisplayName
+                &mdash; @Model.Question.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")
+                @if (Model.Question.UpdatedAt != Model.Question.CreatedAt) {
+                    <span>(更新: @Model.Question.UpdatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm"))</span>
+                }
+            </small>
+        </div>
+        <div>
+            @if (User.Identity != null && User.Identity.IsAuthenticated) {
+                var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                @if (currentUserId == Model.Question.AuthorId || User.IsInRole("Admin")) {
+                    <a asp-action="Edit" asp-route-id="@Model.Question.Id" class="btn btn-sm btn-outline-primary me-1">編集</a>
+                }
+                @if (User.IsInRole("Admin")) {
+                    <form asp-action="Delete" asp-route-id="@Model.Question.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('この質問を削除してもよろしいですか？回答も全て削除されます。');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger">削除</button>
+                    </form>
+                }
+            }
+        </div>
+    </div>
+    <div class="card-body markdown-body">
+        @Html.Raw(Model.ContentHtml)
+    </div>
+</div>
+
+<!-- 回答セクション -->
+<h4 class="mb-3">
+    回答 <span class="badge bg-primary">@Model.Answers.Count 件</span>
+</h4>
+
+@foreach (var answerVm in Model.Answers) {
+    var answer = answerVm.Answer;
+    <div class="card mb-3 @(answer.IsBestAnswer ? "border-success" : "")">
+        @if (answer.IsBestAnswer) {
+            <div class="card-header bg-success text-white">
+                ★ ベストアンサー
+            </div>
+        }
+        <div class="card-body">
+            <div class="markdown-body">
+                @Html.Raw(answerVm.ContentHtml)
+            </div>
+            <hr />
+            <div class="d-flex justify-content-between align-items-center">
+                <small class="text-muted">
+                    回答者: @answer.Author.DisplayName
+                    &mdash; @answer.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")
+                    @if (answer.UpdatedAt != answer.CreatedAt) {
+                        <span>(更新: @answer.UpdatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm"))</span>
+                    }
+                </small>
+                <div>
+                    @if (User.Identity != null && User.Identity.IsAuthenticated) {
+                        var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        @if (currentUserId == answer.AuthorId || User.IsInRole("Admin")) {
+                            <a asp-controller="Answer" asp-action="Edit" asp-route-id="@answer.Id"
+                               class="btn btn-sm btn-outline-primary me-1">編集</a>
+                        }
+                        @if (User.IsInRole("Admin")) {
+                            <form asp-controller="Answer" asp-action="SetBestAnswer" asp-route-id="@answer.Id"
+                                  method="post" class="d-inline me-1">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm @(answer.IsBestAnswer ? "btn-success" : "btn-outline-success")">
+                                    @(answer.IsBestAnswer ? "ベストアンサー解除" : "ベストアンサーに設定")
+                                </button>
+                            </form>
+                            <form asp-controller="Answer" asp-action="Delete" asp-route-id="@answer.Id"
+                                  method="post" class="d-inline"
+                                  onsubmit="return confirm('この回答を削除してよろしいですか？');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-danger">削除</button>
+                            </form>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 回答投稿フォーム -->
+@if (User.Identity != null && User.Identity.IsAuthenticated) {
+    <div class="card shadow-sm mt-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">回答を投稿</h5>
+        </div>
+        <div class="card-body">
+            <form asp-controller="Answer" asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="NewAnswer.QuestionId" />
+
+                <div class="mb-3">
+                    <label asp-for="NewAnswer.ContentMarkdown" class="form-label"></label>
+                    <textarea asp-for="NewAnswer.ContentMarkdown" class="form-control" rows="8"
+                              placeholder="Markdown形式で回答を入力してください..."></textarea>
+                    <span asp-validation-for="NewAnswer.ContentMarkdown" class="text-danger"></span>
+                    <small class="form-text text-muted">Markdown記法が使用できます（見出し、リスト、コードブロック、テーブル等）。</small>
+                </div>
+
+                <button type="submit" class="btn btn-primary">回答を投稿</button>
+            </form>
+        </div>
+    </div>
+} else {
+    <div class="alert alert-info mt-4">
+        回答を投稿するには<a asp-controller="Account" asp-action="Login">ログイン</a>してください。
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

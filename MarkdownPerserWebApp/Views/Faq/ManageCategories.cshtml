@@ -1,0 +1,43 @@
+@model List<Category>
+@{
+    ViewData["Title"] = "カテゴリ管理";
+}
+
+<h2>カテゴリ管理</h2>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">新しいカテゴリを追加</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="CreateCategory" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="input-group">
+                        <input type="text" name="name" class="form-control" placeholder="カテゴリ名" required />
+                        <button type="submit" class="btn btn-primary">追加</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">カテゴリ一覧</h5>
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var category in Model) {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        @category.Name
+                        <form asp-action="DeleteCategory" asp-route-id="@category.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('カテゴリ「@category.Name」を削除してよろしいですか？');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-danger">削除</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
